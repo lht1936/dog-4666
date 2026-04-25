@@ -2,15 +2,19 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "module description"
+      "value": "宠物档案管理应用"
     },
     {
       "name": "EntryAbility_desc",
-      "value": "description"
+      "value": "宠物档案管理应用，帮助用户记录和管理宠物健康信息"
     },
     {
       "name": "EntryAbility_label",
-      "value": "label"
+      "value": "宠物档案"
+    },
+    {
+      "name": "app_name",
+      "value": "宠物档案"
     }
   ]
 }
