@@ -1,6 +1,6 @@
 import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
-import { picker, photoAccessHelper } from '@kit.CoreFileKit';
+import { picker } from '@kit.CoreFileKit';
 import { Photo } from '../model/Photo';
 import { Pet } from '../model/Pet';
 import { StorageUtils, generateId } from '../utils/StorageUtils';
@@ -16,6 +16,7 @@ struct GalleryPage {
   @State selectedPhoto: Photo | null = null;
   @State showPhotoViewer: boolean = false;
   private context: common.UIAbilityContext | null = null;
+  private dialogController: CustomDialogController | null = null;
 
   aboutToAppear(): void {
     this.context = getContext(this) as common.UIAbilityContext;
@@ -62,10 +63,9 @@ struct GalleryPage {
     }
 
     try {
-      const ph = photoAccessHelper.getPhotoAccessHelper(this.context);
-      const pickerOption = new picker.PhotoViewPicker();
-      const result = await pickerOption.select({
-        MIMEType: photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE,
+      const photoPicker = new picker.PhotoViewPicker(this.context);
+      const result = await photoPicker.select({
+        MIMEType: picker.PhotoViewMIMETypes.IMAGE_TYPE,
         maxSelectNumber: 9
       });
 
@@ -90,6 +90,25 @@ struct GalleryPage {
   viewPhoto(photo: Photo): void {
     this.selectedPhoto = photo;
     this.showPhotoViewer = true;
+    if (this.context) {
+      this.dialogController = new CustomDialogController({
+        builder: PhotoViewerDialog({
+          photo: photo,
+          onDelete: () => {
+            this.deletePhoto(photo);
+            this.dialogController?.close();
+          },
+          onClose: () => {
+            this.showPhotoViewer = false;
+            this.dialogController?.close();
+          }
+        }),
+        isModal: true,
+        autoCancel: true,
+        alignment: DialogAlignment.Center
+      });
+      this.dialogController.open();
+    }
   }
 
   async deletePhoto(photo: Photo): Promise<void> {
@@ -173,25 +192,6 @@ struct GalleryPage {
     .width('100%')
     .height('100%')
     .backgroundColor('#F5F5F5')
-
-    if (this.showPhotoViewer && this.selectedPhoto) {
-      CustomDialogController({
-        builder: () => {
-          PhotoViewerDialog({
-            photo: this.selectedPhoto!,
-            onDelete: () => {
-              this.deletePhoto(this.selectedPhoto!);
-            },
-            onClose: () => {
-              this.showPhotoViewer = false;
-            }
-          })
-        },
-        isModal: true,
-        autoCancel: true,
-        alignment: DialogAlignment.Center
-      }).open();
-    }
   }
 }
 

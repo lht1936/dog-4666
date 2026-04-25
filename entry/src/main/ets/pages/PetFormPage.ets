@@ -1,6 +1,6 @@
 import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
-import { picker, photoAccessHelper } from '@kit.CoreFileKit';
+import { picker } from '@kit.CoreFileKit';
 import { Pet, PetType, Gender, getPetTypeName } from '../model/Pet';
 import { StorageUtils, generateId } from '../utils/StorageUtils';
 import { NavBar } from '../components/NavBar';
@@ -90,10 +90,9 @@ struct PetFormPage {
     }
 
     try {
-      const ph = photoAccessHelper.getPhotoAccessHelper(this.context);
-      const pickerOption = new picker.PhotoViewPicker();
-      const result = await pickerOption.select({
-        MIMEType: photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE,
+      const photoPicker = new picker.PhotoViewPicker(this.context);
+      const result = await photoPicker.select({
+        MIMEType: picker.PhotoViewMIMETypes.IMAGE_TYPE,
         maxSelectNumber: 1
       });
 
@@ -173,138 +172,12 @@ struct PetFormPage {
           .margin({ bottom: 12 })
 
           Column({ space: 16 }) {
-            Column() {
-              Text('名字 *')
-                .fontSize(14)
-                .fontColor('#666666')
-                .margin({ bottom: 8 })
-
-              TextInput({ text: this.name, placeholder: '请输入宠物名字' })
-                .width('100%')
-                .height(48)
-                .backgroundColor('#F5F5F5')
-                .borderRadius(8)
-                .padding({ left: 12, right: 12 })
-                .onChange((value: string) => {
-                  this.name = value;
-                })
-            }
-            .width('100%')
-
-            Column() {
-              Text('类型')
-                .fontSize(14)
-                .fontColor('#666666')
-                .margin({ bottom: 8 })
-
-              Row() {
-                Text(getPetTypeName(this.type))
-                  .fontSize(16)
-                  .fontColor('#333333')
-                Blank()
-                Text('▼')
-                  .fontSize(12)
-                  .fontColor('#999999')
-              }
-              .width('100%')
-              .height(48)
-              .backgroundColor('#F5F5F5')
-              .borderRadius(8)
-              .padding({ left: 12, right: 12 })
-              .onClick(() => {
-                this.showTypePicker = true;
-              })
-            }
-            .width('100%')
-
-            Column() {
-              Text('品种')
-                .fontSize(14)
-                .fontColor('#666666')
-                .margin({ bottom: 8 })
-
-              TextInput({ text: this.breed, placeholder: '请输入品种（如：金毛、布偶等）' })
-                .width('100%')
-                .height(48)
-                .backgroundColor('#F5F5F5')
-                .borderRadius(8)
-                .padding({ left: 12, right: 12 })
-                .onChange((value: string) => {
-                  this.breed = value;
-                })
-            }
-            .width('100%')
-
-            Column() {
-              Text('性别')
-                .fontSize(14)
-                .fontColor('#666666')
-                .margin({ bottom: 8 })
-
-              Row() {
-                Text(this.gender === Gender.MALE ? '公' : '母')
-                  .fontSize(16)
-                  .fontColor('#333333')
-                Blank()
-                Text('▼')
-                  .fontSize(12)
-                  .fontColor('#999999')
-              }
-              .width('100%')
-              .height(48)
-              .backgroundColor('#F5F5F5')
-              .borderRadius(8)
-              .padding({ left: 12, right: 12 })
-              .onClick(() => {
-                this.showGenderPicker = true;
-              })
-            }
-            .width('100%')
-
-            Column() {
-              Text('生日')
-                .fontSize(14)
-                .fontColor('#666666')
-                .margin({ bottom: 8 })
-
-              Row() {
-                Text(formatDate(this.birthDate))
-                  .fontSize(16)
-                  .fontColor('#333333')
-                Blank()
-                Text('▼')
-                  .fontSize(12)
-                  .fontColor('#999999')
-              }
-              .width('100%')
-              .height(48)
-              .backgroundColor('#F5F5F5')
-              .borderRadius(8)
-              .padding({ left: 12, right: 12 })
-              .onClick(() => {
-                this.showDatePicker = true;
-              })
-            }
-            .width('100%')
-
-            Column() {
-              Text('体重 (kg)')
-                .fontSize(14)
-                .fontColor('#666666')
-                .margin({ bottom: 8 })
-
-              TextInput({ text: this.weight, placeholder: '请输入体重' })
-                .width('100%')
-                .height(48)
-                .backgroundColor('#F5F5F5')
-                .borderRadius(8)
-                .padding({ left: 12, right: 12 })
-                .type(InputType.Number)
-                .onChange((value: string) => {
-                  this.weight = value;
-                })
-            }
-            .width('100%')
+            this.buildFormItem('名字 *', this.name, (value) => { this.name = value; }, '请输入宠物名字')
+            this.buildTypePicker()
+            this.buildFormItem('品种', this.breed, (value) => { this.breed = value; }, '请输入品种（如：金毛、布偶等）')
+            this.buildGenderPicker()
+            this.buildDatePicker()
+            this.buildFormItem('体重 (kg)', this.weight, (value) => { this.weight = value; }, '请输入体重', true)
           }
           .width('100%')
           .padding(16)
@@ -318,136 +191,114 @@ struct PetFormPage {
     .width('100%')
     .height('100%')
     .backgroundColor('#F5F5F5')
-
-    if (this.showTypePicker) {
-      CustomDialogController({
-        builder: () => {
-          ListPickerDialog({
-            title: '选择类型',
-            options: this.getTypeOptions(),
-            selectedValue: this.type,
-            onConfirm: (value: PetType) => {
-              this.type = value;
-              this.showTypePicker = false;
-            },
-            onCancel: () => {
-              this.showTypePicker = false;
-            }
-          })
-        },
-        isModal: true,
-        autoCancel: true
-      }).open();
-    }
-
-    if (this.showDatePicker) {
-      DatePickerDialog({
-        start: new Date(1990, 0, 1),
-        end: new Date(),
-        selected: new Date(this.birthDate),
-        lunar: false,
-        onAccept: (value: DatePickerResult) => {
-          const selectedDate = new Date(value.year, value.month, value.day);
-          this.birthDate = selectedDate.getTime();
-        }
-      })
-    }
-
-    if (this.showGenderPicker) {
-      CustomDialogController({
-        builder: () => {
-          ListPickerDialog({
-            title: '选择性别',
-            options: [
-              { label: '公', value: Gender.MALE },
-              { label: '母', value: Gender.FEMALE }
-            ],
-            selectedValue: this.gender,
-            onConfirm: (value: Gender) => {
-              this.gender = value;
-              this.showGenderPicker = false;
-            },
-            onCancel: () => {
-              this.showGenderPicker = false;
-            }
-          })
-        },
-        isModal: true,
-        autoCancel: true
-      }).open();
-    }
-  }
-}
-
-@Component
-struct ListPickerDialog<T> {
-  title: string = '';
-  options: { label: string, value: T }[] = [];
-  selectedValue: T;
-  onConfirm?: (value: T) => void;
-  onCancel?: () => void;
-  @State selectedIndex: number = 0;
-
-  aboutToAppear(): void {
-    const index = this.options.findIndex(opt => opt.value === this.selectedValue);
-    if (index !== -1) {
-      this.selectedIndex = index;
-    }
   }
 
-  build() {
+  @Builder
+  buildFormItem(label: string, value: string, onChange: (value: string) => void, placeholder: string, isNumber: boolean = false) {
     Column() {
-      Row() {
-        Text('取消')
-          .fontSize(16)
-          .fontColor('#666666')
-          .padding(16)
-          .onClick(() => {
-            if (this.onCancel) {
-              this.onCancel();
-            }
-          })
+      Text(label)
+        .fontSize(14)
+        .fontColor('#666666')
+        .margin({ bottom: 8 })
 
-        Text(this.title)
-          .fontSize(16)
-          .fontWeight(FontWeight.Bold)
-          .fontColor('#333333')
-          .layoutWeight(1)
-          .textAlign(TextAlign.Center)
-
-        Text('确定')
-          .fontSize(16)
-          .fontColor('#007AFF')
-          .padding(16)
-          .onClick(() => {
-            if (this.onConfirm && this.options[this.selectedIndex]) {
-              this.onConfirm(this.options[this.selectedIndex].value);
-            }
-          })
-      }
-      .width('100%')
-      .height(56)
-      .backgroundColor('#FFFFFF')
-
-      List({ scroller: new Scroller() }) {
-        ForEach(this.options, (option: { label: string, value: T }, index: number) => {
-          ListItem() {
-            Text(option.label)
-              .fontSize(18)
-              .fontColor(this.selectedIndex === index ? '#007AFF' : '#333333')
-              .fontWeight(this.selectedIndex === index ? FontWeight.Bold : FontWeight.Normal)
-              .padding(16)
-          }
-          .onClick(() => {
-            this.selectedIndex = index;
-          })
+      TextInput({ text: value, placeholder: placeholder })
+        .width('100%')
+        .height(48)
+        .backgroundColor('#F5F5F5')
+        .borderRadius(8)
+        .padding({ left: 12, right: 12 })
+        .type(isNumber ? InputType.Number : InputType.Normal)
+        .onChange((newValue: string) => {
+          onChange(newValue);
         })
-      }
-      .backgroundColor('#FFFFFF')
-      .height(220)
     }
     .width('100%')
-    .backgroundColor('#FFFFFF')
-    .borderRadius({ topLeft: 16, topRight: 16 })
+  }
+
+  @Builder
+  buildTypePicker() {
+    Column() {
+      Text('类型')
+        .fontSize(14)
+        .fontColor('#666666')
+        .margin({ bottom: 8 })
+
+      Row() {
+        Text(getPetTypeName(this.type))
+          .fontSize(16)
+          .fontColor('#333333')
+        Blank()
+        Text('▼')
+          .fontSize(12)
+          .fontColor('#999999')
+      }
+      .width('100%')
+      .height(48)
+      .backgroundColor('#F5F5F5')
+      .borderRadius(8)
+      .padding({ left: 12, right: 12 })
+      .onClick(() => {
+        this.showTypePicker = true;
+      })
+    }
+    .width('100%')
+  }
+
+  @Builder
+  buildGenderPicker() {
+    Column() {
+      Text('性别')
+        .fontSize(14)
+        .fontColor('#666666')
+        .margin({ bottom: 8 })
+
+      Row() {
+        Text(this.gender === Gender.MALE ? '公' : '母')
+          .fontSize(16)
+          .fontColor('#333333')
+        Blank()
+        Text('▼')
+          .fontSize(12)
+          .fontColor('#999999')
+      }
+      .width('100%')
+      .height(48)
+      .backgroundColor('#F5F5F5')
+      .borderRadius(8)
+      .padding({ left: 12, right: 12 })
+      .onClick(() => {
+        this.showGenderPicker = true;
+      })
+    }
+    .width('100%')
+  }
+
+  @Builder
+  buildDatePicker() {
+    Column() {
+      Text('生日')
+        .fontSize(14)
+        .fontColor('#666666')
+        .margin({ bottom: 8 })
+
+      Row() {
+        Text(formatDate(this.birthDate))
+          .fontSize(16)
+          .fontColor('#333333')
+        Blank()
+        Text('▼')
+          .fontSize(12)
+          .fontColor('#999999')
+      }
+      .width('100%')
+      .height(48)
+      .backgroundColor('#F5F5F5')
+      .borderRadius(8)
+      .padding({ left: 12, right: 12 })
+      .onClick(() => {
+        this.showDatePicker = true;
+      })
+    }
+    .width('100%')
   }
 }
