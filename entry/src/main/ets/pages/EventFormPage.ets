@@ -17,10 +17,11 @@ struct EventFormPage {
   @State eventTime: number = Date.now();
   @State petId: string = '';
   @State pet: Pet | null = null;
+  private context: common.UIAbilityContext | null = null;
+  private dialogController: CustomDialogController | null = null;
   @State showTypePicker: boolean = false;
   @State showDatePicker: boolean = false;
   @State showTimePicker: boolean = false;
-  private context: common.UIAbilityContext | null = null;
 
   aboutToAppear(): void {
     this.context = getContext(this) as common.UIAbilityContext;
@@ -108,6 +109,28 @@ struct EventFormPage {
     }
   }
 
+  showTypePickerDialog(): void {
+    if (this.context) {
+      this.dialogController = new CustomDialogController({
+        builder: TypeListDialog({
+          title: '选择类型',
+          options: this.getTypeOptions(),
+          selectedValue: this.type,
+          onConfirm: (value: EventType) => {
+            this.type = value;
+            if (!this.title.trim()) {
+              this.title = this.getDefaultTitle(value);
+            }
+            this.dialogController?.close();
+          }
+        }),
+        isModal: true,
+        autoCancel: true
+      });
+      this.dialogController.open();
+    }
+  }
+
   build() {
     Column() {
       NavBar({
@@ -125,140 +148,16 @@ struct EventFormPage {
 
       Scroll() {
         Column({ space: 16 }) {
-          Column() {
-            Text('类型')
-              .fontSize(14)
-              .fontColor('#666666')
-              .margin({ bottom: 8 })
-
-            Row() {
-              Text(getEventTypeName(this.type))
-                .fontSize(16)
-                .fontColor('#333333')
-              Blank()
-              Text('▼')
-                .fontSize(12)
-                .fontColor('#999999')
-            }
-            .width('100%')
-            .height(48)
-            .backgroundColor('#F5F5F5')
-            .borderRadius(8)
-            .padding({ left: 12, right: 12 })
-            .onClick(() => {
-              this.showTypePicker = true;
-            })
-          }
-          .width('100%')
-
-          Column() {
-            Text('标题')
-              .fontSize(14)
-              .fontColor('#666666')
-              .margin({ bottom: 8 })
-
-            TextInput({ text: this.title, placeholder: '请输入标题' })
-              .width('100%')
-              .height(48)
-              .backgroundColor('#F5F5F5')
-              .borderRadius(8)
-              .padding({ left: 12, right: 12 })
-              .onChange((value: string) => {
-                this.title = value;
-              })
-          }
-          .width('100%')
+          this.buildTypeSelector()
+          this.buildFormItem('标题', this.title, (value) => { this.title = value; }, '请输入标题')
 
           if (this.type === EventType.WEIGHT) {
-            Column() {
-              Text('体重 (kg) *')
-                .fontSize(14)
-                .fontColor('#666666')
-                .margin({ bottom: 8 })
-
-              TextInput({ text: this.weightStr, placeholder: '请输入体重' })
-                .width('100%')
-                .height(48)
-                .backgroundColor('#F5F5F5')
-                .borderRadius(8)
-                .padding({ left: 12, right: 12 })
-                .type(InputType.Number)
-                .onChange((value: string) => {
-                  this.weightStr = value;
-                })
-            }
-            .width('100%')
+            this.buildFormItem('体重 (kg) *', this.weightStr, (value) => { this.weightStr = value; }, '请输入体重', true)
           }
 
-          Column() {
-            Text('日期')
-              .fontSize(14)
-              .fontColor('#666666')
-              .margin({ bottom: 8 })
-
-            Row() {
-              Text(formatDate(this.eventDate))
-                .fontSize(16)
-                .fontColor('#333333')
-              Blank()
-              Text('▼')
-                .fontSize(12)
-                .fontColor('#999999')
-            }
-            .width('100%')
-            .height(48)
-            .backgroundColor('#F5F5F5')
-            .borderRadius(8)
-            .padding({ left: 12, right: 12 })
-            .onClick(() => {
-              this.showDatePicker = true;
-            })
-          }
-          .width('100%')
-
-          Column() {
-            Text('时间')
-              .fontSize(14)
-              .fontColor('#666666')
-              .margin({ bottom: 8 })
-
-            Row() {
-              Text(formatTime(this.eventTime))
-                .fontSize(16)
-                .fontColor('#333333')
-              Blank()
-              Text('▼')
-                .fontSize(12)
-                .fontColor('#999999')
-            }
-            .width('100%')
-            .height(48)
-            .backgroundColor('#F5F5F5')
-            .borderRadius(8)
-            .padding({ left: 12, right: 12 })
-            .onClick(() => {
-              this.showTimePicker = true;
-            })
-          }
-          .width('100%')
-
-          Column() {
-            Text('备注')
-              .fontSize(14)
-              .fontColor('#666666')
-              .margin({ bottom: 8 })
-
-            TextArea({ text: this.description, placeholder: '请输入备注信息' })
-              .width('100%')
-              .height(120)
-              .backgroundColor('#F5F5F5')
-              .borderRadius(8)
-              .padding({ left: 12, right: 12, top: 12, bottom: 12 })
-              .onChange((value: string) => {
-                this.description = value;
-              })
-          }
-          .width('100%')
+          this.buildDateSelector()
+          this.buildTimeSelector()
+          this.buildFormItem('备注', this.description, (value) => { this.description = value; }, '请输入备注信息', false, true)
         }
         .width('100%')
         .padding(16)
@@ -270,64 +169,154 @@ struct EventFormPage {
     .width('100%')
     .height('100%')
     .backgroundColor('#F5F5F5')
+  }
 
-    if (this.showTypePicker) {
-      CustomDialogController({
-        builder: () => {
-          ListPickerDialog<EventType>({
-            title: '选择类型',
-            options: this.getTypeOptions(),
-            selectedValue: this.type,
-            onConfirm: (value: EventType) => {
-              this.type = value;
-              if (!this.title.trim()) {
-                this.title = this.getDefaultTitle(value);
-              }
-              this.showTypePicker = false;
-            },
-            onCancel: () => {
-              this.showTypePicker = false;
-            }
+  @Builder
+  buildFormItem(label: string, value: string, onChange: (value: string) => void, placeholder: string, isNumber: boolean = false, isTextArea: boolean = false) {
+    Column() {
+      Text(label)
+        .fontSize(14)
+        .fontColor('#666666')
+        .margin({ bottom: 8 })
+
+      if (isTextArea) {
+        TextArea({ text: value, placeholder: placeholder })
+          .width('100%')
+          .height(120)
+          .backgroundColor('#F5F5F5')
+          .borderRadius(8)
+          .padding({ left: 12, right: 12, top: 12, bottom: 12 })
+          .onChange((newValue: string) => {
+            onChange(newValue);
           })
-        },
-        isModal: true,
-        autoCancel: true
-      }).open();
+      } else {
+        TextInput({ text: value, placeholder: placeholder })
+          .width('100%')
+          .height(48)
+          .backgroundColor('#F5F5F5')
+          .borderRadius(8)
+          .padding({ left: 12, right: 12 })
+          .type(isNumber ? InputType.Number : InputType.Normal)
+          .onChange((newValue: string) => {
+            onChange(newValue);
+          })
+      }
     }
+    .width('100%')
+  }
 
-    if (this.showDatePicker) {
-      DatePickerDialog({
-        start: new Date(1990, 0, 1),
-        end: new Date(),
-        selected: new Date(this.eventDate),
-        lunar: false,
-        onAccept: (value: DatePickerResult) => {
-          const selectedDate = new Date(value.year, value.month, value.day);
-          this.eventDate = selectedDate.getTime();
-        }
+  @Builder
+  buildTypeSelector() {
+    Column() {
+      Text('类型')
+        .fontSize(14)
+        .fontColor('#666666')
+        .margin({ bottom: 8 })
+
+      Row() {
+        Text(getEventTypeName(this.type))
+          .fontSize(16)
+          .fontColor('#333333')
+        Blank()
+        Text('▼')
+          .fontSize(12)
+          .fontColor('#999999')
+      }
+      .width('100%')
+      .height(48)
+      .backgroundColor('#F5F5F5')
+      .borderRadius(8)
+      .padding({ left: 12, right: 12 })
+      .onClick(() => {
+        this.showTypePickerDialog();
       })
     }
+    .width('100%')
+  }
 
-    if (this.showTimePicker) {
-      TimePickerDialog({
-        selected: new Date(this.eventTime),
-        onAccept: (value: TimePickerResult) => {
-          const selectedTime = new Date();
-          selectedTime.setHours(value.hour, value.minute, 0, 0);
-          this.eventTime = selectedTime.getTime();
-        }
+  @Builder
+  buildDateSelector() {
+    Column() {
+      Text('日期')
+        .fontSize(14)
+        .fontColor('#666666')
+        .margin({ bottom: 8 })
+
+      Row() {
+        Text(formatDate(this.eventDate))
+          .fontSize(16)
+          .fontColor('#333333')
+        Blank()
+        Text('▼')
+          .fontSize(12)
+          .fontColor('#999999')
+      }
+      .width('100%')
+      .height(48)
+      .backgroundColor('#F5F5F5')
+      .borderRadius(8)
+      .padding({ left: 12, right: 12 })
+      .onClick(() => {
+        this.showDatePicker = true;
+        DatePickerDialog({
+          start: new Date(1990, 0, 1),
+          end: new Date(),
+          selected: new Date(this.eventDate),
+          lunar: false,
+          onAccept: (value: DatePickerResult) => {
+            const selectedDate = new Date(value.year, value.month, value.day);
+            this.eventDate = selectedDate.getTime();
+          }
+        })
       })
     }
+    .width('100%')
+  }
+
+  @Builder
+  buildTimeSelector() {
+    Column() {
+      Text('时间')
+        .fontSize(14)
+        .fontColor('#666666')
+        .margin({ bottom: 8 })
+
+      Row() {
+        Text(formatTime(this.eventTime))
+          .fontSize(16)
+          .fontColor('#333333')
+        Blank()
+        Text('▼')
+          .fontSize(12)
+          .fontColor('#999999')
+      }
+      .width('100%')
+      .height(48)
+      .backgroundColor('#F5F5F5')
+      .borderRadius(8)
+      .padding({ left: 12, right: 12 })
+      .onClick(() => {
+        this.showTimePicker = true;
+        TimePickerDialog({
+          selected: new Date(this.eventTime),
+          onAccept: (value: TimePickerResult) => {
+            const selectedTime = new Date();
+            selectedTime.setHours(value.hour, value.minute, 0, 0);
+            this.eventTime = selectedTime.getTime();
+          }
+        })
+      })
+    }
+    .width('100%')
   }
 }
 
 @Component
-struct ListPickerDialog<T> {
+struct TypeListDialog<T> {
   title: string = '';
   options: { label: string; value: T }[] = [];
   selectedValue: T;
   onConfirm?: (value: T) => void;
-  onCancel?: () => void;
   @State selectedIndex: number = 0;
 
   aboutToAppear(): void {
@@ -345,8 +334,9 @@ struct ListPickerDialog<T> {
           .fontColor('#666666')
           .padding(16)
           .onClick(() => {
-            if (this.onCancel) {
-              this.onCancel();
+            const dialog = this.getDialogController();
+            if (dialog) {
+              dialog.close();
             }
           })
 
@@ -371,7 +361,7 @@ struct ListPickerDialog<T> {
       .height(56)
       .backgroundColor('#FFFFFF')
 
-      List({ scroller: new Scroller() }) {
+      List() {
         ForEach(this.options, (option: { label: string; value: T }, index: number) => {
           ListItem() {
             Text(option.label)
@@ -379,6 +369,7 @@ struct ListPickerDialog<T> {
               .fontColor(this.selectedIndex === index ? '#007AFF' : '#333333')
               .fontWeight(this.selectedIndex === index ? FontWeight.Bold : FontWeight.Normal)
               .padding(16)
+              .width('100%')
           }
           .onClick(() => {
             this.selectedIndex = index;
@@ -391,5 +382,9 @@ struct ListPickerDialog<T> {
     .width('100%')
     .backgroundColor('#FFFFFF')
     .borderRadius({ topLeft: 16, topRight: 16 })
+  }
+
+  getDialogController(): CustomDialogController | null {
+    return null;
   }
 }
