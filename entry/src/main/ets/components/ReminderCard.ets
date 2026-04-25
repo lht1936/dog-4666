@@ -41,23 +41,20 @@ export struct ReminderCard {
 
           Blank()
 
-          if (this.reminder.isEnabled) {
-            const daysUntil = getDaysUntil(this.reminder.reminderTime);
-            if (daysUntil <= 0) {
-              Text('今天')
-                .fontSize(12)
-                .fontColor('#FF3B30')
-                .fontWeight(FontWeight.Medium)
-            } else if (daysUntil <= 3) {
-              Text(`${daysUntil}天后`)
-                .fontSize(12)
-                .fontColor('#FF9500')
-                .fontWeight(FontWeight.Medium)
-            } else {
-              Text(`${daysUntil}天后`)
-                .fontSize(12)
-                .fontColor('#999999')
-            }
+          if (this.reminder.isEnabled && getDaysUntil(this.reminder.reminderTime) <= 0) {
+            Text('今天')
+              .fontSize(12)
+              .fontColor('#FF3B30')
+              .fontWeight(FontWeight.Medium)
+          } else if (this.reminder.isEnabled && getDaysUntil(this.reminder.reminderTime) <= 3) {
+            Text(`${getDaysUntil(this.reminder.reminderTime)}天后`)
+              .fontSize(12)
+              .fontColor('#FF9500')
+              .fontWeight(FontWeight.Medium)
+          } else if (this.reminder.isEnabled) {
+            Text(`${getDaysUntil(this.reminder.reminderTime)}天后`)
+              .fontSize(12)
+              .fontColor('#999999')
           }
         }
         .width('100%')
