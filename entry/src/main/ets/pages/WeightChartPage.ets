@@ -22,6 +22,7 @@ struct WeightChartPage {
   @State minWeight: number = 0;
   @State maxWeight: number = 0;
   @State avgWeight: number = 0;
+  @State hasEnoughData: boolean = false;
   private context: common.UIAbilityContext | null = null;
 
   aboutToAppear(): void {
@@ -67,6 +68,8 @@ struct WeightChartPage {
       timestamp: e.eventTime
     }));
 
+    this.hasEnoughData = this.chartData.length >= 2;
+
     if (this.chartData.length > 0) {
       const weights = this.chartData.map(d => d.weight);
       this.minWeight = Math.min(...weights);
@@ -105,7 +108,7 @@ struct WeightChartPage {
 
       Scroll() {
         Column() {
-          if (this.chartData.length < 2) {
+          if (!this.hasEnoughData) {
             Column() {
               Text('📊')
                 .fontSize(48)
@@ -123,123 +126,12 @@ struct WeightChartPage {
             .backgroundColor('#FFFFFF')
             .margin({ bottom: 12 })
           } else {
-            Column() {
-              Row() {
-                Text('体重趋势图')
-                  .fontSize(16)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor('#333333')
-                Blank()
-              }
-              .width('100%')
-              .margin({ bottom: 16 })
-
-              this.WeightChart()
-
-              Row() {
-                Column() {
-                  Text('当前体重')
-                    .fontSize(12)
-                    .fontColor('#999999')
-                    .margin({ bottom: 4 })
-                  Text(this.chartData.length > 0 ? `${this.chartData[this.chartData.length - 1].weight.toFixed(1)}kg` : '-')
-                    .fontSize(20)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor('#007AFF')
-                }
-                .layoutWeight(1)
-
-                Column() {
-                  Text('最高体重')
-                    .fontSize(12)
-                    .fontColor('#999999')
-                    .margin({ bottom: 4 })
-                  Text(this.chartData.length > 0 ? `${this.maxWeight.toFixed(1)}kg` : '-')
-                    .fontSize(20)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor('#FF3B30')
-                }
-                .layoutWeight(1)
-
-                Column() {
-                  Text('最低体重')
-                    .fontSize(12)
-                    .fontColor('#999999')
-                    .margin({ bottom: 4 })
-                  Text(this.chartData.length > 0 ? `${this.minWeight.toFixed(1)}kg` : '-')
-                    .fontSize(20)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor('#FF9500')
-                }
-                .layoutWeight(1)
-
-                Column() {
-                  Text('平均体重')
-                    .fontSize(12)
-                    .fontColor('#999999')
-                    .margin({ bottom: 4 })
-                  Text(this.chartData.length > 0 ? `${this.avgWeight.toFixed(1)}kg` : '-')
-                    .fontSize(20)
-                    .fontWeight(FontWeight.Bold)
-                    .fontColor('#34C759')
-                }
-                .layoutWeight(1)
-              }
-              .width('100%')
-              .margin({ top: 16 })
-            }
-            .width('100%')
-            .padding(16)
-            .backgroundColor('#FFFFFF')
-            .margin({ bottom: 12 })
+            this.WeightChartSection()
+            this.buildStatsSection()
           }
 
           if (this.weightEvents.length > 0) {
-            Column() {
-              Row() {
-                Text('历史记录')
-                  .fontSize(16)
-                  .fontWeight(FontWeight.Bold)
-                  .fontColor('#333333')
-                Blank()
-              }
-              .width('100%')
-              .margin({ bottom: 12 })
-
-              Column({ space: 12 }) {
-                ForEach(this.weightEvents.reverse(), (event: Event) => {
-                  Row() {
-                    Column() {
-                      Text(formatDate(event.eventTime))
-                        .fontSize(14)
-                        .fontColor('#333333')
-                        .margin({ bottom: 2 })
-                      if (event.description) {
-                        Text(event.description)
-                          .fontSize(12)
-                          .fontColor('#999999')
-                      }
-                    }
-                    .alignItems(HorizontalAlign.Start)
-                    .layoutWeight(1)
-
-                    if (event.weight) {
-                      Text(`${event.weight.toFixed(1)}kg`)
-                        .fontSize(18)
-                        .fontWeight(FontWeight.Bold)
-                        .fontColor('#007AFF')
-                    }
-                  }
-                  .width('100%')
-                  .padding(16)
-                  .backgroundColor('#F8F8F8')
-                  .borderRadius(12)
-                }, (event: Event) => event.id)
-              }
-            }
-            .width('100%')
-            .padding(16)
-            .backgroundColor('#FFFFFF')
+            this.buildHistorySection()
           }
         }
         .width('100%')
@@ -253,46 +145,39 @@ struct WeightChartPage {
   }
 
   @Builder
-  WeightChart() {
-    if (this.chartData.length < 2) {
-      return;
-    }
-
-    const chartWidth = 300;
-    const chartHeight = 200;
-    const padding = 40;
-    const pointRadius = 6;
-
-    const weights = this.chartData.map(d => d.weight);
-    const minW = Math.min(...weights);
-    const maxW = Math.max(...weights);
-    const range = maxW - minW > 0 ? maxW - minW : 1;
-
+  WeightChartSection() {
     Column() {
-      Row() {
-        Column({ space: 8 }) {
-          Text(`${maxW.toFixed(1)}kg`)
-            .fontSize(10)
-            .fontColor('#999999')
-            .height(chartHeight / 4)
-            .textAlign(TextAlign.End)
+      Text('体重趋势图')
+        .fontSize(16)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#333333')
+        .margin({ bottom: 16 })
+        .width('100%')
 
-          Text(`${((minW + maxW) / 2).toFixed(1)}kg`)
-            .fontSize(10)
-            .fontColor('#999999')
-            .height(chartHeight / 2)
-            .textAlign(TextAlign.End)
+      Column() {
+        Row() {
+          Column({ space: 8 }) {
+            Text(`${this.maxWeight.toFixed(1)}kg`)
+              .fontSize(10)
+              .fontColor('#999999')
+              .height(50)
+              .textAlign(TextAlign.End)
 
-          Text(`${minW.toFixed(1)}kg`)
-            .fontSize(10)
-            .fontColor('#999999')
-            .height(chartHeight / 4)
-            .textAlign(TextAlign.End)
-        }
-        .width(50)
-        .justifyContent(FlexAlign.SpaceBetween)
+            Text(`${((this.minWeight + this.maxWeight) / 2).toFixed(1)}kg`)
+              .fontSize(10)
+              .fontColor('#999999')
+              .height(50)
+              .textAlign(TextAlign.End)
 
-        Stack({ alignContent: Alignment.BottomStart }) {
+            Text(`${this.minWeight.toFixed(1)}kg`)
+              .fontSize(10)
+              .fontColor('#999999')
+              .height(50)
+              .textAlign(TextAlign.End)
+          }
+          .width(50)
+          .justifyContent(FlexAlign.SpaceBetween)
+
           Column() {
             Row() {
               Divider()
@@ -310,47 +195,143 @@ struct WeightChartPage {
             }
             .layoutWeight(1)
           }
-          .width('100%')
-          .height('100%')
-
-          Canvas(this.getPathBuilder())
-            .width('100%')
-            .height('100%')
-            .onReady(() => {
-            })
+          .layoutWeight(1)
+          .height(150)
+          .margin({ left: 8 })
         }
-        .layoutWeight(1)
-        .height(chartHeight)
-        .margin({ left: 8 })
-      }
-      .width('100%')
-
-      Row() {
-        Blank()
-          .width(50)
+        .width('100%')
 
         Row() {
-          ForEach(this.chartData, (data: WeightDataPoint, index: number) => {
-            Text(data.date.substring(5))
-              .fontSize(10)
-              .fontColor('#999999')
-              .layoutWeight(1)
-              .textAlign(TextAlign.Center)
-          }, (data: WeightDataPoint) => data.timestamp.toString())
+          Blank()
+            .width(50)
+
+          Row() {
+            ForEach(this.chartData, (data: WeightDataPoint) => {
+              Text(data.date.substring(5))
+                .fontSize(10)
+                .fontColor('#999999')
+                .layoutWeight(1)
+                .textAlign(TextAlign.Center)
+            }, (data: WeightDataPoint) => data.timestamp.toString())
+          }
+          .layoutWeight(1)
+          .margin({ left: 8 })
         }
-        .layoutWeight(1)
-        .margin({ left: 8 })
+        .width('100%')
+        .margin({ top: 8 })
       }
       .width('100%')
-      .margin({ top: 8 })
     }
     .width('100%')
+    .padding(16)
+    .backgroundColor('#FFFFFF')
+    .margin({ bottom: 12 })
   }
 
-  getPathBuilder(): object {
-    return {
-      constructor: function () {
+  @Builder
+  buildStatsSection() {
+    Column() {
+      Row() {
+        Column() {
+          Text('当前体重')
+            .fontSize(12)
+            .fontColor('#999999')
+            .margin({ bottom: 4 })
+          Text(this.chartData.length > 0 ? `${this.chartData[this.chartData.length - 1].weight.toFixed(1)}kg` : '-')
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#007AFF')
+        }
+        .layoutWeight(1)
+
+        Column() {
+          Text('最高体重')
+            .fontSize(12)
+            .fontColor('#999999')
+            .margin({ bottom: 4 })
+          Text(this.chartData.length > 0 ? `${this.maxWeight.toFixed(1)}kg` : '-')
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#FF3B30')
+        }
+        .layoutWeight(1)
+
+        Column() {
+          Text('最低体重')
+            .fontSize(12)
+            .fontColor('#999999')
+            .margin({ bottom: 4 })
+          Text(this.chartData.length > 0 ? `${this.minWeight.toFixed(1)}kg` : '-')
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#FF9500')
+        }
+        .layoutWeight(1)
+
+        Column() {
+          Text('平均体重')
+            .fontSize(12)
+            .fontColor('#999999')
+            .margin({ bottom: 4 })
+          Text(this.chartData.length > 0 ? `${this.avgWeight.toFixed(1)}kg` : '-')
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor('#34C759')
+        }
+        .layoutWeight(1)
       }
-    };
+      .width('100%')
+      .margin({ top: 16 })
+    }
+    .width('100%')
+    .padding(16)
+    .backgroundColor('#FFFFFF')
+    .margin({ bottom: 12 })
+  }
+
+  @Builder
+  buildHistorySection() {
+    Column() {
+      Text('历史记录')
+        .fontSize(16)
+        .fontWeight(FontWeight.Bold)
+        .fontColor('#333333')
+        .margin({ bottom: 12 })
+        .width('100%')
+
+      Column({ space: 12 }) {
+        ForEach([...this.weightEvents].reverse(), (event: Event) => {
+          Row() {
+            Column() {
+              Text(formatDate(event.eventTime))
+                .fontSize(14)
+                .fontColor('#333333')
+                .margin({ bottom: 2 })
+              if (event.description) {
+                Text(event.description)
+                  .fontSize(12)
+                  .fontColor('#999999')
+              }
+            }
+            .alignItems(HorizontalAlign.Start)
+            .layoutWeight(1)
+
+            if (event.weight) {
+              Text(`${event.weight.toFixed(1)}kg`)
+                .fontSize(18)
+                .fontWeight(FontWeight.Bold)
+                .fontColor('#007AFF')
+            }
+          }
+          .width('100%')
+          .padding(16)
+          .backgroundColor('#F8F8F8')
+          .borderRadius(12)
+        }, (event: Event) => event.id)
+      }
+    }
+    .width('100%')
+    .padding(16)
+    .backgroundColor('#FFFFFF')
   }
 }

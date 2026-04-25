@@ -125,74 +125,15 @@ struct ReminderListPage {
           List({ scroller: new Scroller(), space: 12 }) {
             ForEach(this.reminders, (reminder: Reminder) => {
               ListItem() {
-                Row() {
-                  Text(getReminderTypeIcon(reminder.type))
-                    .fontSize(28)
-                    .width(48)
-                    .height(48)
-                    .borderRadius(8)
-                    .backgroundColor('#F5F5F5')
-                    .textAlign(TextAlign.Center)
-                    .margin({ right: 12 })
-
-                  Column() {
-                    Text(reminder.title)
-                      .fontSize(16)
-                      .fontWeight(FontWeight.Medium)
-                      .fontColor(reminder.isEnabled ? '#333333' : '#999999')
-                      .margin({ bottom: 4 })
-
-                    if (reminder.description) {
-                      Text(reminder.description)
-                        .fontSize(14)
-                        .fontColor(reminder.isEnabled ? '#666666' : '#CCCCCC')
-                        .maxLines(1)
-                        .textOverflow({ overflow: TextOverflow.Ellipsis })
-                        .margin({ bottom: 4 })
-                    }
-
-                    Row() {
-                      Text(formatDateTime(reminder.reminderTime))
-                        .fontSize(12)
-                        .fontColor(reminder.isEnabled ? '#999999' : '#CCCCCC')
-
-                      Blank()
-
-                      if (reminder.isEnabled) {
-                        const daysUntil = getDaysUntil(reminder.reminderTime);
-                        if (daysUntil <= 0) {
-                          Text('今天')
-                            .fontSize(12)
-                            .fontColor('#FF3B30')
-                            .fontWeight(FontWeight.Medium)
-                        } else if (daysUntil <= 3) {
-                          Text(`${daysUntil}天后`)
-                            .fontSize(12)
-                            .fontColor('#FF9500')
-                            .fontWeight(FontWeight.Medium)
-                        } else {
-                          Text(`${daysUntil}天后`)
-                            .fontSize(12)
-                            .fontColor('#999999')
-                        }
-                      }
-                    }
-                    .width('100%')
+                ReminderItem({
+                  reminder: reminder,
+                  onToggle: (isEnabled: boolean) => {
+                    this.toggleReminder(reminder, isEnabled);
+                  },
+                  onDelete: () => {
+                    this.deleteReminder(reminder);
                   }
-                  .alignItems(HorizontalAlign.Start)
-                  .layoutWeight(1)
-
-                  Toggle({ type: ToggleType.Switch, isOn: reminder.isEnabled })
-                    .onChange((isOn: boolean) => {
-                      this.toggleReminder(reminder, isOn);
-                    })
-                    .margin({ left: 8 })
-                }
-                .width('100%')
-                .padding(16)
-                .backgroundColor('#FFFFFF')
-                .borderRadius(12)
-                .opacity(reminder.isEnabled ? 1 : 0.6)
+                })
               }
               .swipeAction({ end: this.buildDeleteAction(reminder) })
             }, (reminder: Reminder) => reminder.id)
@@ -227,6 +168,83 @@ struct ReminderListPage {
 }
 
 @Component
+struct ReminderItem {
+  reminder: Reminder;
+  onToggle?: (isEnabled: boolean) => void;
+  onDelete?: () => void;
+
+  build() {
+    Row() {
+      Text(getReminderTypeIcon(this.reminder.type))
+        .fontSize(28)
+        .width(48)
+        .height(48)
+        .borderRadius(8)
+        .backgroundColor('#F5F5F5')
+        .textAlign(TextAlign.Center)
+        .margin({ right: 12 })
+
+      Column() {
+        Text(this.reminder.title)
+          .fontSize(16)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.reminder.isEnabled ? '#333333' : '#999999')
+          .margin({ bottom: 4 })
+
+        if (this.reminder.description) {
+          Text(this.reminder.description)
+            .fontSize(14)
+            .fontColor(this.reminder.isEnabled ? '#666666' : '#CCCCCC')
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .margin({ bottom: 4 })
+        }
+
+        Row() {
+          Text(formatDateTime(this.reminder.reminderTime))
+            .fontSize(12)
+            .fontColor(this.reminder.isEnabled ? '#999999' : '#CCCCCC')
+
+          Blank()
+
+          if (this.reminder.isEnabled && getDaysUntil(this.reminder.reminderTime) <= 0) {
+            Text('今天')
+              .fontSize(12)
+              .fontColor('#FF3B30')
+              .fontWeight(FontWeight.Medium)
+          } else if (this.reminder.isEnabled && getDaysUntil(this.reminder.reminderTime) <= 3) {
+            Text(`${getDaysUntil(this.reminder.reminderTime)}天后`)
+              .fontSize(12)
+              .fontColor('#FF9500')
+              .fontWeight(FontWeight.Medium)
+          } else if (this.reminder.isEnabled) {
+            Text(`${getDaysUntil(this.reminder.reminderTime)}天后`)
+              .fontSize(12)
+              .fontColor('#999999')
+          }
+        }
+        .width('100%')
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+
+      Toggle({ type: ToggleType.Switch, isOn: this.reminder.isEnabled })
+        .onChange((isOn: boolean) => {
+          if (this.onToggle) {
+            this.onToggle(isOn);
+          }
+        })
+        .margin({ left: 8 })
+    }
+    .width('100%')
+    .padding(16)
+    .backgroundColor('#FFFFFF')
+    .borderRadius(12)
+    .opacity(this.reminder.isEnabled ? 1 : 0.6)
+  }
+}
+
+@Component
 struct AddReminderDialog {
   petId: string = '';
   onConfirm?: () => void;
@@ -236,7 +254,6 @@ struct AddReminderDialog {
   @State description: string = '';
   @State reminderDate: number = Date.now();
   @State reminderTime: number = Date.now();
-  @State showTypePicker: boolean = false;
 
   getTypeOptions(): { label: string; value: ReminderType }[] {
     return [
@@ -331,7 +348,7 @@ struct AddReminderDialog {
           this.buildFormItem('标题', this.title, (value) => { this.title = value; }, '请输入提醒标题')
           this.buildDateSelector()
           this.buildTimeSelector()
-          this.buildFormItem('备注', this.description, (value) => { this.description = value; }, '请输入备注信息', false, true)
+          this.buildFormItem('备注', this.description, (value) => { this.description = value; }, '请输入备注信息', true)
         }
         .width('100%')
         .padding(16)
@@ -402,7 +419,16 @@ struct AddReminderDialog {
       .borderRadius(8)
       .padding({ left: 12, right: 12 })
       .onClick(() => {
-        this.showTypePicker = true;
+        DatePickerDialog({
+          start: new Date(),
+          end: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000 * 5),
+          selected: new Date(this.reminderDate),
+          lunar: false,
+          onAccept: (value: DatePickerResult) => {
+            const selectedDate = new Date(value.year, value.month, value.day);
+            this.reminderDate = selectedDate.getTime();
+          }
+        })
       })
     }
     .width('100%')
